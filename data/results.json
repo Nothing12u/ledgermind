@@ -1,0 +1,73 @@
+{
+  "weeks": [
+    1,
+    2,
+    3
+  ],
+  "memory_off": [
+    {
+      "week": 1,
+      "exceptions": 57,
+      "auto_handled": 0,
+      "escalated": 57,
+      "auto_resolve_rate": 0.0,
+      "accuracy": 0.0,
+      "suspicious_caught": 0
+    },
+    {
+      "week": 2,
+      "exceptions": 56,
+      "auto_handled": 0,
+      "escalated": 56,
+      "auto_resolve_rate": 0.0,
+      "accuracy": 0.0,
+      "suspicious_caught": 0
+    },
+    {
+      "week": 3,
+      "exceptions": 61,
+      "auto_handled": 0,
+      "escalated": 61,
+      "auto_resolve_rate": 0.0,
+      "accuracy": 8.2,
+      "suspicious_caught": 3
+    }
+  ],
+  "memory_on": [
+    {
+      "week": 1,
+      "exceptions": 57,
+      "auto_handled": 0,
+      "escalated": 57,
+      "auto_resolve_rate": 0.0,
+      "accuracy": 0.0,
+      "suspicious_caught": 0
+    },
+    {
+      "week": 2,
+      "exceptions": 56,
+      "auto_handled": 53,
+      "escalated": 3,
+      "auto_resolve_rate": 94.6,
+      "accuracy": 94.6,
+      "suspicious_caught": 1
+    },
+    {
+      "week": 3,
+      "exceptions": 61,
+      "auto_handled": 53,
+      "escalated": 8,
+      "auto_resolve_rate": 86.9,
+      "accuracy": 95.1,
+      "suspicious_caught": 6
+    }
+  ],
+  "totals": {
+    "memory_on_exceptions": 174,
+    "memory_on_auto_resolve_rate": 60.9,
+    "memory_on_accuracy": 63.8,
+    "memory_off_auto_resolve_rate": 0.0,
+    "escalations_avoided": 106,
+    "suspicious_caught": 7
+  }
+}

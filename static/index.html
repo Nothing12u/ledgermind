@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LedgerMind — AP Exceptions Agent powered by Hindsight Memory</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b101b;
+      --panel: #121929;
+      --panel-alt: #172034;
+      --border: #23304d;
+      --text: #e6edf7;
+      --muted: #8fa3c4;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --blue: #3b82f6;
+      --blue-soft: rgba(59, 130, 246, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.15);
+      --purple: #a855f7;
+      --purple-soft: rgba(168, 85, 247, 0.15);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    .container { max-width: 1460px; margin: 0 auto; padding: 18px 22px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+      padding: 14px 18px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; margin-bottom: 16px;
+    }
+    .brand h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+    .brand h1 span.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .brand p { font-size: 0.82rem; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      font-size: 0.75rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--panel-alt); color: var(--muted); display: inline-flex; align-items: center; gap: 6px;
+    }
+    .pill.warn { border-color: rgba(245, 158, 11, 0.45); color: #fbbf24; background: var(--amber-soft); }
+    .pill.ok { border-color: rgba(16, 185, 129, 0.45); color: #34d399; background: var(--accent-soft); }
+    button {
+      cursor: pointer; border: 1px solid var(--border); background: var(--panel-alt); color: var(--text);
+      padding: 8px 13px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; transition: 0.15s ease;
+    }
+    button:hover { border-color: var(--blue); background: #1c2842; }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    button.primary {
+      background: linear-gradient(135deg, #10b981, #059669); border-color: #10b981; color: #04130d;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.25);
+    }
+    button.primary:hover { filter: brightness(1.08); }
+    button.blue { background: var(--blue); border-color: var(--blue); color: #fff; }
+    button.sm { padding: 4px 9px; font-size: 0.74rem; border-radius: 6px; }
+    .banner {
+      display: none; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 0.82rem;
+      border: 1px solid rgba(245, 158, 11, 0.4); background: var(--amber-soft); color: #fde68a;
+    }
+    .banner.show { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .story-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px;
+    }
+    .story-step {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px;
+    }
+    .story-step.active { border-color: var(--accent); background: linear-gradient(180deg, rgba(16,185,129,0.09), var(--panel)); }
+    .story-step .wk { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); font-weight: 700; }
+    .story-step .ttl { font-size: 0.9rem; font-weight: 600; margin: 2px 0; }
+    .story-step .desc { font-size: 0.78rem; color: var(--muted); }
+
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+    }
+    .kpi .label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.65rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kpi .sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 1.25fr; gap: 16px; margin-bottom: 16px; }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .panel-head h2 { font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .panel-head .tag { font-size: 0.7rem; padding: 2px 8px; border-radius: 6px; background: var(--purple-soft); color: #d8b4fe; }
+
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .cmp-card {
+      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 10px; padding: 13px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .cmp-card.highlight { border-color: rgba(16, 185, 129, 0.55); }
+    .cmp-card h3 { font-size: 0.85rem; color: var(--muted); display: flex; justify-content: space-between; }
+
+    select, input[type="text"] {
+      background: var(--panel-alt); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 10px; font-size: 0.82rem;
+    }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.71rem; font-weight: 700;
+      letter-spacing: 0.02em; white-space: nowrap;
+    }
+    .b-AUTO_RESOLVE { background: var(--accent-soft); color: #34d399; }
+    .b-ESCALATE { background: var(--amber-soft); color: #fbbf24; }
+    .b-REJECT { background: var(--red-soft); color: #f87171; }
+    .b-HOLD { background: var(--blue-soft); color: #60a5fa; }
+    .b-SUSPICIOUS { background: var(--red-soft); color: #fca5a5; border: 1px solid rgba(239,68,68,0.5); }
+
+    .table-wrap { overflow-x: auto; max-height: 440px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--panel-alt); color: var(--muted); font-size: 0.72rem; text-transform: uppercase; position: sticky; top: 0; z-index: 1; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    .vendor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 10px; max-height: 360px; overflow-y: auto; }
+    .vendor-card {
+      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 9px; padding: 11px 13px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .vendor-card .top { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+    .vendor-card .vname { font-weight: 600; font-size: 0.85rem; }
+    .vendor-card .vmeta { font-size: 0.72rem; color: var(--muted); }
+    .vendor-card .insight { font-size: 0.78rem; color: #cbd5e1; }
+
+    /* Slide-over "Why?" Memory Drawer */
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: none; justify-content: flex-end; z-index: 50;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: min(500px, 95vw); background: var(--panel); border-left: 1px solid var(--border);
+      height: 100%; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .mem-item {
+      background: var(--panel-alt); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+      border-radius: 8px; padding: 10px 12px; font-size: 0.8rem;
+    }
+    .mem-item .mhead { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--accent); margin-bottom: 4px; font-weight: 600; }
+    .chart-box { position: relative; height: 250px; width: 100%; }
+
+    @media (max-width: 1024px) {
+      .grid-2, .compare-grid, .story-bar, .kpis { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1><span class="dot"></span> LedgerMind</h1>
+        <p>Accounts Payable Exceptions Agent · Powered by <strong>Hindsight Memory</strong> (Vectorize)</p>
+      </div>
+      <div class="controls">
+        <span id="memStatusPill" class="pill">Memory: checking...</span>
+        <span id="llmStatusPill" class="pill">LLM: checking...</span>
+        <button id="toggleMemBtn" onclick="toggleMemoryFlag()">Memory: ON</button>
+        <button onclick="processNextWeek()">Process Next Week</button>
+        <button id="demoBtn" class="primary" onclick="runDemoMode()">▶ Run 60s Demo Mode</button>
+        <button onclick="resetDemo()">Reset</button>
+      </div>
+    </header>
+
+    <div id="warningBanner" class="banner">
+      <span id="warningText"></span>
+      <span class="pill warn">Graceful Fallback Active</span>
+    </div>
+
+    <div class="story-bar">
+      <div class="story-step" id="story-1">
+        <div class="wk">Week 1 · Cold Start</div>
+        <div class="ttl">Escalate Everything</div>
+        <div class="desc">Empty Hindsight bank → agent safely escalates exceptions & retains clerk resolutions.</div>
+      </div>
+      <div class="story-step" id="story-2">
+        <div class="wk">Week 2 · Recall & Learn</div>
+        <div class="ttl">Starts Auto-Resolving</div>
+        <div class="desc">Recalls ≥2 consistent vendor resolutions → auto-handles recurring freight, GST & duplicates.</div>
+      </div>
+      <div class="story-step" id="story-3">
+        <div class="wk">Week 3 · Reflect & Guard</div>
+        <div class="ttl">Auto-Resolve + Catch Outliers</div>
+        <div class="desc">High autonomy on known patterns while flagging suspicious anomalies (e.g. 16.5% freight).</div>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi">
+        <div class="label">Exception Auto-Resolve Rate</div>
+        <div class="val" id="kpiAutoRate">0.0%</div>
+        <div class="sub" id="kpiAutoSub">vs 0.0% without memory</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Decision Accuracy</div>
+        <div class="val" id="kpiAcc">0.0%</div>
+        <div class="sub">Scored against ground truth</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Escalations Avoided</div>
+        <div class="val" id="kpiAvoided">0</div>
+        <div class="sub">Exceptions handled autonomously</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Novel Anomalies Caught</div>
+        <div class="val" id="kpiAnomalies">0</div>
+        <div class="sub">Flagged SUSPICIOUS & escalated</div>
+      </div>
+    </div>
+
+    <!-- Top 2-panel row: Panel 2 (Learning Curve) + Panel 4 (Side-by-Side) -->
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>📈 2. Learning Curve <span class="tag">Memory ON vs OFF</span></h2>
+          <span class="pill" id="chartSourcePill">Live</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="learningChart"></canvas>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>⚖️ 4. Side-by-Side Demo Mode <span class="tag">Same Invoice</span></h2>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <select id="sampleInvoiceSelect" style="max-width: 260px;"></select>
+            <button class="blue sm" onclick="runCompare()">Compare Now</button>
+          </div>
+        </div>
+        <div class="compare-grid" id="compareGrid">
+          <div class="cmp-card">
+            <h3><span>Without Memory</span> <span class="badge b-ESCALATE" id="cmpOffBadge">—</span></h3>
+            <div class="vmeta" id="cmpOffConf">Confidence: —</div>
+            <div style="font-size:0.81rem;" id="cmpOffReason">Click "Compare Now" or "Run 60s Demo Mode" to test an invoice with MEMORY_ENABLED=false.</div>
+          </div>
+          <div class="cmp-card highlight">
+            <h3><span>With Hindsight Memory</span> <span class="badge b-AUTO_RESOLVE" id="cmpOnBadge">—</span></h3>
+            <div class="vmeta" id="cmpOnConf">Confidence: —</div>
+            <div style="font-size:0.81rem;" id="cmpOnReason">Shows how Hindsight recall() transforms escalation into confident action (or catches outliers).</div>
+            <div id="cmpOnMems" style="display:flex; flex-direction:column; gap:5px; margin-top:4px;"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Panel 1: Exception Inbox -->
+    <section class="panel" style="margin-bottom: 16px;">
+      <div class="panel-head">
+        <h2>📥 1. Exception Inbox <span class="tag">Click "Why?" to inspect Hindsight memories</span></h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <select id="filterWeek" onchange="loadDecisions()">
+            <option value="">All Weeks</option>
+            <option value="1">Week 1</option>
+            <option value="2">Week 2</option>
+            <option value="3" selected>Week 3</option>
+          </select>
+          <select id="filterMem" onchange="loadDecisions()">
+            <option value="1" selected>Memory ON</option>
+            <option value="0">Memory OFF</option>
+          </select>
+          <select id="filterSusp" onchange="loadDecisions()">
+            <option value="false" selected>All Exceptions</option>
+            <option value="true">Suspicious Outliers Only</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Wk</th>
+              <th>Invoice / Vendor</th>
+              <th>Exception</th>
+              <th>Amount</th>
+              <th>Agent Decision</th>
+              <th>Confidence</th>
+              <th>Memory & Reasoning</th>
+              <th>Human Feedback (HITL)</th>
+            </tr>
+          </thead>
+          <tbody id="inboxBody">
+            <tr><td colspan="8" style="color:var(--muted); text-align:center; padding:24px;">Click <strong>▶ Run 60s Demo Mode</strong> or <strong>Process Next Week</strong> to begin.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Panel 3: Memory Explorer -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>🧠 3. Memory Explorer <span class="tag">Hindsight reflect() per vendor</span></h2>
+        <input type="text" id="vendorSearch" placeholder="Filter vendor name..." oninput="renderVendors()" />
+      </div>
+      <div class="vendor-grid" id="vendorGrid"></div>
+    </section>
+  </div>
+
+  <!-- Slide-over "Why?" Drawer -->
+  <div class="drawer-backdrop" id="whyBackdrop" onclick="closeWhy(event)">
+    <div class="drawer" onclick="event.stopPropagation()">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="font-size:1.05rem;">🔍 Why did LedgerMind decide this?</h3>
+        <button class="sm" onclick="closeWhy()">Close</button>
+      </div>
+      <div id="whyMeta" style="font-size:0.82rem; color:var(--muted);"></div>
+      <div id="whyReasoning" style="background:var(--panel-alt); padding:11px; border-radius:8px; font-size:0.84rem; border:1px solid var(--border);"></div>
+      <h4 style="font-size:0.85rem; color:var(--accent); margin-top:4px;">Recalled Hindsight Memories</h4>
+      <div id="whyMemories" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </div>
+
+  <script>
+    let chart = null;
+    let cachedDecisions = [];
+    let cachedVendors = [];
+    let memoryEnabledState = true;
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...opts,
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || res.statusText);
+      }
+      return res.json();
+    }
+
+    async function loadStatus() {
+      const st = await api("/api/status");
+      memoryEnabledState = st.memory.memory_enabled;
+      document.getElementById("toggleMemBtn").textContent = `Memory: ${memoryEnabledState ? "ON" : "OFF"}`;
+
+      const memPill = document.getElementById("memStatusPill");
+      memPill.textContent = `Hindsight: ${st.memory.mode} (${st.memory.bank_id})`;
+      memPill.className = `pill ${st.memory.mode === "hindsight_cloud" ? "ok" : "warn"}`;
+
+      const llmPill = document.getElementById("llmStatusPill");
+      llmPill.textContent = `LLM: ${st.llm.mode} (${st.llm.primary_model})`;
+      llmPill.className = `pill ${st.llm.groq_configured ? "ok" : "warn"}`;
+
+      const warnings = [st.memory.warning, st.llm.warning].filter(Boolean);
+      const banner = document.getElementById("warningBanner");
+      if (warnings.length) {
+        document.getElementById("warningText").textContent = warnings.join(" | ");
+        banner.classList.add("show");
+      } else {
+        banner.classList.remove("show");
+      }
+    }
+
+    async function toggleMemoryFlag() {
+      const next = !memoryEnabledState;
+      await api("/api/memory/toggle", { method: "POST", body: JSON.stringify({ enabled: next }) });
+      await loadStatus();
+    }
+
+    async function loadMetrics() {
+      const res = await api("/api/metrics");
+      const m = res.metrics;
+      document.getElementById("chartSourcePill").textContent = res.source === "results.json" ? "Saved Benchmark" : "Live DB";
+
+      document.getElementById("kpiAutoRate").textContent = `${m.totals.memory_on_auto_resolve_rate}%`;
+      document.getElementById("kpiAutoSub").textContent = `vs ${m.totals.memory_off_auto_resolve_rate}% without memory`;
+      document.getElementById("kpiAcc").textContent = `${m.totals.memory_on_accuracy}%`;
+      document.getElementById("kpiAvoided").textContent = m.totals.escalations_avoided;
+      document.getElementById("kpiAnomalies").textContent = m.totals.suspicious_caught;
+
+      const labels = ["Week 1", "Week 2", "Week 3"];
+      const onAuto = m.memory_on.map(x => x.auto_resolve_rate);
+      const offAuto = m.memory_off.map(x => x.auto_resolve_rate);
+      const onAcc = m.memory_on.map(x => x.accuracy);
+
+      const ctx = document.getElementById("learningChart").getContext("2d");
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            { label: "Auto-Resolve % (Memory ON)", data: onAuto, borderColor: "#10b981", backgroundColor: "rgba(16,185,129,0.18)", tension: 0.3, borderWidth: 3, fill: true },
+            { label: "Accuracy % (Memory ON)", data: onAcc, borderColor: "#3b82f6", tension: 0.3, borderWidth: 2, borderDash: [4, 4] },
+            { label: "Auto-Resolve % (Memory OFF)", data: offAuto, borderColor: "#f59e0b", tension: 0.3, borderWidth: 2 },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 0, max: 105, grid: { color: "rgba(255,255,255,0.06)" }, ticks: { color: "#8fa3c4" } },
+            x: { grid: { color: "rgba(255,255,255,0.04)" }, ticks: { color: "#8fa3c4" } },
+          },
+          plugins: { legend: { labels: { color: "#e6edf7", boxWidth: 14, font: { size: 11 } } } },
+        },
+      });
+    }
+
+    async function loadDecisions() {
+      const week = document.getElementById("filterWeek").value;
+      const mem = document.getElementById("filterMem").value;
+      const susp = document.getElementById("filterSusp").value;
+      const params = new URLSearchParams({ memory_enabled: mem, only_exceptions: "true", suspicious_only: susp });
+      if (week) params.set("week", week);
+
+      const data = await api(`/api/decisions?${params.toString()}`);
+      cachedDecisions = data.decisions || [];
+      const tbody = document.getElementById("inboxBody");
+      if (!cachedDecisions.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted); text-align:center; padding:22px;">No exception decisions yet for this filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = cachedDecisions.map((d, idx) => {
+        const suspTag = d.is_suspicious ? `<span class="badge b-SUSPICIOUS">SUSPICIOUS</span> ` : "";
+        const memCount = (d.recalled_memories || []).length;
+        const overrideTag = d.human_override ? `<div style="font-size:0.72rem; color:#34d399; margin-top:3px;">Override: ${d.human_override}</div>` : "";
+        return `
+          <tr>
+            <td class="num">W${d.week}</td>
+            <td><strong>${d.invoice_number}</strong><br><span style="color:var(--muted); font-size:0.74rem;">${d.vendor_name}</span></td>
+            <td><strong>${d.exception_type}</strong><br><span style="color:var(--muted); font-size:0.74rem;">${d.exception_summary}</span></td>
+            <td class="num">₹${Number(d.total_amount).toLocaleString("en-IN")}</td>
+            <td>${suspTag}<span class="badge b-${d.agent_decision}">${d.agent_decision}</span>${overrideTag}</td>
+            <td class="num">${Math.round(d.confidence * 100)}%</td>
+            <td>
+              <button class="sm" onclick="openWhy(${idx})">Why? (${memCount} mem)</button>
+              <div style="font-size:0.74rem; color:var(--muted); margin-top:4px; max-width:260px;">${d.reasoning}</div>
+            </td>
+            <td>
+              <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                <button class="sm" onclick="submitOverride(${d.id}, 'AUTO_RESOLVE')">Approve</button>
+                <button class="sm" onclick="submitOverride(${d.id}, 'HOLD')">Hold</button>
+                <button class="sm" onclick="submitOverride(${d.id}, 'REJECT')">Reject</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function openWhy(idx) {
+      const d = cachedDecisions[idx];
+      if (!d) return;
+      document.getElementById("whyMeta").innerHTML = `
+        <strong>${d.invoice_number}</strong> · ${d.vendor_name} · Week ${d.week}<br>
+        Exception: <strong>${d.exception_type}</strong> · Decision: <span class="badge b-${d.agent_decision}">${d.agent_decision}</span> (${Math.round(d.confidence * 100)}%)
+      `;
+      document.getElementById("whyReasoning").textContent = d.reasoning;
+      const memBox = document.getElementById("whyMemories");
+      const mems = d.recalled_memories || [];
+      if (!mems.length) {
+        memBox.innerHTML = `<div class="mem-item" style="border-left-color:var(--amber);">No Hindsight memories were recalled (cold start or Memory OFF). Policy escalated safely.</div>`;
+      } else {
+        memBox.innerHTML = mems.map(m => `
+          <div class="mem-item">
+            <div class="mhead"><span>${m.id} · ${m.exception_type}</span><span>Score ${m.score} · ${m.source}</span></div>
+            <div>${m.text}</div>
+          </div>
+        `).join("");
+      }
+      document.getElementById("whyBackdrop").classList.add("open");
+    }
+
+    function closeWhy() {
+      document.getElementById("whyBackdrop").classList.remove("open");
+    }
+
+    async function submitOverride(decisionId, action) {
+      await api(`/api/decisions/${decisionId}/correct`, {
+        method: "POST",
+        body: JSON.stringify({ action, approver: "AP Lead (UI)", note: `Human confirmed ${action} via Inbox` }),
+      });
+      await Promise.all([loadDecisions(), loadVendors(), loadMetrics()]);
+    }
+
+    async function loadVendors() {
+      const data = await api("/api/vendors/insights");
+      cachedVendors = data.vendors || [];
+      renderVendors();
+    }
+
+    function renderVendors() {
+      const q = (document.getElementById("vendorSearch").value || "").toLowerCase();
+      const filtered = cachedVendors.filter(v => v.name.toLowerCase().includes(q) || v.category.toLowerCase().includes(q));
+      document.getElementById("vendorGrid").innerHTML = filtered.map(v => `
+        <div class="vendor-card">
+          <div class="top">
+            <div>
+              <div class="vname">${v.name}</div>
+              <div class="vmeta">${v.id} · ${v.category} · ${v.city}</div>
+            </div>
+            <span class="pill ok">${v.live_memories || 0} mem</span>
+          </div>
+          <div class="insight">${v.insight_text || "No synthesized patterns yet — process Week 1 to learn."}</div>
+          <div style="display:flex; justify-content:flex-end;">
+            <button class="sm" onclick="refreshReflect('${v.id}')">Reflect Now</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function refreshReflect(vendorId) {
+      await api(`/api/vendors/${vendorId}/reflect`, { method: "POST" });
+      await loadVendors();
+    }
+
+    async function loadSampleInvoices() {
+      const data = await api("/api/invoices/sample");
+      const sel = document.getElementById("sampleInvoiceSelect");
+      sel.innerHTML = (data.invoices || []).map(inv => `
+        <option value="${inv.id}">
+          W${inv.week} · ${inv.invoice_number} (${inv.vendor_name.slice(0, 22)}) ${inv.is_anomaly ? "⚠ ANOMALY" : ""}
+        </option>
+      `).join("");
+    }
+
+    async function runCompare() {
+      const invoiceId = document.getElementById("sampleInvoiceSelect").value || null;
+      const res = await api("/api/compare", { method: "POST", body: JSON.stringify({ invoice_id: invoiceId, use_llm: false }) });
+      const off = res.without_memory;
+      const on = res.with_memory;
+
+      const offBadge = document.getElementById("cmpOffBadge");
+      offBadge.textContent = off.agent_decision;
+      offBadge.className = `badge b-${off.agent_decision}`;
+      document.getElementById("cmpOffConf").textContent = `Confidence: ${Math.round(off.confidence * 100)}% · 0 memories`;
+      document.getElementById("cmpOffReason").textContent = off.reasoning;
+
+      const onBadge = document.getElementById("cmpOnBadge");
+      onBadge.textContent = (on.is_suspicious ? "⚠ SUSPICIOUS · " : "") + on.agent_decision;
+      onBadge.className = `badge b-${on.agent_decision}`;
+      document.getElementById("cmpOnConf").textContent = `Confidence: ${Math.round(on.confidence * 100)}% · ${on.recalled_memories.length} recalled memories`;
+      document.getElementById("cmpOnReason").textContent = on.reasoning;
+      document.getElementById("cmpOnMems").innerHTML = on.recalled_memories.slice(0, 2).map(m => `
+        <div class="mem-item" style="padding:6px 8px; font-size:0.74rem;">
+          <strong>${m.id}</strong>: ${m.text.slice(0, 145)}...
+        </div>
+      `).join("");
+    }
+
+    async function processNextWeek() {
+      await api("/api/batch/next", { method: "POST", body: JSON.stringify({ memory_enabled: memoryEnabledState }) });
+      await refreshAll();
+    }
+
+    async function runDemoMode() {
+      const btn = document.getElementById("demoBtn");
+      btn.disabled = true;
+      btn.textContent = "Running Demo...";
+      try {
+        [1, 2, 3].forEach(w => document.getElementById(`story-${w}`).classList.remove("active"));
+        document.getElementById("story-1").classList.add("active");
+        await api("/api/demo/run", { method: "POST" });
+        document.getElementById("story-2").classList.add("active");
+        document.getElementById("story-3").classList.add("active");
+        document.getElementById("filterWeek").value = "3";
+        document.getElementById("filterMem").value = "1";
+        await refreshAll();
+        await runCompare();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "▶ Run 60s Demo Mode";
+      }
+    }
+
+    async function resetDemo() {
+      await api("/api/reset", { method: "POST" });
+      [1, 2, 3].forEach(w => document.getElementById(`story-${w}`).classList.remove("active"));
+      await refreshAll();
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadStatus(), loadMetrics(), loadDecisions(), loadVendors(), loadSampleInvoices()]);
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>
